@@ -1,0 +1,132 @@
+#!/bin/bash
+# PID 1 of the test VM: NFS server and client on loopback, livepatch
+# loaded/unloaded under traffic. Results go to the serial console.
+set -uo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+readonly KLP=/opt/klp
+readonly LP=/sys/kernel/livepatch/livepatch_nfs2root
+readonly TR=/sys/kernel/tracing
+FAIL=0
+
+step() { echo; echo "===== $*"; }
+check() { if "$@"; then echo "PASS: $*"; else echo "FAIL: $*"; FAIL=1; fi; }
+
+finish() {
+  step "dmesg problems"
+  dmesg | grep -E -i 'BUG|WARNING|Oops|Call Trace|general protection|control protection|livepatch|nfs2root' || true
+  step "taint"; cat /proc/sys/kernel/tainted
+  dmesg | grep -E -i 'BUG:|WARNING:|Oops|Call Trace|general protection|control protection' >/dev/null && FAIL=1
+  echo; [[ $FAIL == 0 ]] && echo "RESULT: ALL PASS" || echo "RESULT: FAILURES"
+  sync; echo o > /proc/sysrq-trigger; sleep 5; poweroff -f
+}
+
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mount -t tmpfs tmpfs /run
+mount -t tmpfs tmpfs /tmp
+mount -t tracefs tracefs "$TR"
+mount -t securityfs securityfs /sys/kernel/security
+echo 1 > /proc/sys/kernel/sysrq
+ip link set lo up
+hostname klp-test
+
+step "kernel"
+uname -a; cat /sys/kernel/security/lockdown; grep -m1 'model name' /proc/cpuinfo
+grep -m1 -o -w ibt /proc/cpuinfo || echo "cpu: no ibt"
+cat /proc/sys/kernel/tainted
+
+step "NFS server"
+modprobe nfsd && modprobe nfsv4 && modprobe nfsv3 || { echo "FAIL: modprobe"; FAIL=1; finish; }
+mount -t nfsd nfsd /proc/fs/nfsd
+mkdir -p /export /mnt/t /var/lib/nfs/rpc_pipefs /run/rpcbind
+mount -t tmpfs -o size=2G tmpfs /export
+mount -t rpc_pipefs rpc_pipefs /var/lib/nfs/rpc_pipefs
+echo "/export 127.0.0.1(rw,no_root_squash,fsid=1,insecure,no_subtree_check)" > /etc/exports
+rpcbind -w
+rpc.statd
+exportfs -ra
+rpc.mountd
+rpc.nfsd 8
+cat /proc/fs/nfsd/versions; exportfs -v
+for m in sunrpc nfsd; do echo "$m build-id $(od -An -tx1 -j16 -N20 /sys/module/$m/notes/.note.gnu.build-id | tr -d ' \n')"; done
+
+# One mount per version: write, fsync, remount, read back, compare with the
+# server-side copy; then a small-file metadata burst.
+nfs_io() {
+  local v="$1" f="/mnt/t/io-$1-$$-$RANDOM"
+  mount -t nfs -o "vers=$v,proto=tcp" 127.0.0.1:/export /mnt/t || return 1
+  dd if=/dev/urandom of="$f" bs=1M count=32 conv=fsync status=none || { umount /mnt/t; return 1; }
+  umount /mnt/t && mount -t nfs -o "vers=$v,proto=tcp" 127.0.0.1:/export /mnt/t || return 1
+  local a b
+  a="$(sha256sum < "$f")"; b="$(sha256sum < "/export/${f#/mnt/t/}")"
+  mkdir -p "/mnt/t/d-$v-$$" && for i in $(seq 200); do echo "$i" > "/mnt/t/d-$v-$$/$i"; done
+  [[ "$(ls "/mnt/t/d-$v-$$" | wc -l)" == 200 ]] || { umount /mnt/t; return 1; }
+  rm -rf "/mnt/t/d-$v-$$" "$f"
+  umount /mnt/t
+  [[ "$a" == "$b" ]]
+}
+
+traffic() {
+  # Background v4.2 traffic on its own mount point while the patch transitions.
+  mkdir -p /mnt/bg
+  mount -t nfs -o vers=4.2,proto=tcp 127.0.0.1:/export /mnt/bg || return
+  while [[ -e /run/traffic ]]; do
+    dd if=/dev/zero of=/mnt/bg/bg bs=1M count=8 conv=fsync status=none
+    cat /mnt/bg/bg > /dev/null; rm -f /mnt/bg/bg
+  done
+  umount /mnt/bg
+}
+
+step "baseline, unpatched"
+for v in 3 4.0 4.1 4.2; do check nfs_io "$v"; done
+
+step "load livepatch under v4.2 traffic"
+touch /run/traffic; traffic & TPID=$!
+sleep 2
+check "$KLP/klp-load.sh" "$KLP/livepatch-nfs2root.ko"
+check test "$(cat $LP/enabled)" = 1
+check test "$(cat $LP/transition)" = 0
+check test "$(cat $LP/sunrpc/patched)" = 1
+check grep -q '^xdr_restrict_buflen ' "$TR/enabled_functions"
+grep '^xdr_restrict_buflen ' "$TR/enabled_functions"
+check test "$(awk '$1==0' /proc/[0-9]*/task/[0-9]*/patch_state 2>/dev/null | wc -l)" = 0
+
+step "hook executes on the NFSv4.1+ SEQUENCE path"
+echo 'p:kprobes/nfs2root_hit livepatch_nfs2root:livepatch_xdr_restrict_buflen' >> "$TR/kprobe_events"
+echo 8192 > "$TR/buffer_size_kb"
+echo > "$TR/trace"
+echo 1 > "$TR/events/kprobes/nfs2root_hit/enable"
+for v in 4.1 4.2; do check nfs_io "$v"; done
+echo 0 > "$TR/events/kprobes/nfs2root_hit/enable"
+hits="$(grep -c 'nfs2root_hit:' "$TR/trace" || true)"
+echo "livepatch_xdr_restrict_buflen hits during v4.1/v4.2 I/O: $hits"
+check test "$hits" -gt 0
+echo > "$TR/trace"
+echo 1 > "$TR/events/kprobes/nfs2root_hit/enable"
+check nfs_io 3
+check nfs_io 4.0
+echo 0 > "$TR/events/kprobes/nfs2root_hit/enable"
+v3v40="$(grep -c 'nfs2root_hit:' "$TR/trace" || true)"
+echo "hits during v3/v4.0 I/O (only background v4.2 traffic expected): $v3v40"
+echo '-:kprobes/nfs2root_hit' >> "$TR/kprobe_events"
+check nfs_io 3
+check nfs_io 4.0
+
+step "idempotent reload attempt"
+check "$KLP/klp-load.sh" "$KLP/livepatch-nfs2root.ko"
+
+step "unload under traffic, then reload"
+check "$KLP/klp-unload.sh"
+check test ! -d "$LP"
+check bash -c '! grep -q "^livepatch_nfs2root " /proc/modules'
+for v in 4.1 4.2; do check nfs_io "$v"; done
+check "$KLP/klp-load.sh" "$KLP/livepatch-nfs2root.ko"
+check test "$(cat $LP/sunrpc/patched)" = 1
+
+rm -f /run/traffic; wait "$TPID"
+step "final, patched"
+for v in 3 4.0 4.1 4.2; do check nfs_io "$v"; done
+
+finish

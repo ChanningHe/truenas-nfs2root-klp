@@ -1,0 +1,10 @@
+# kernel source and build products (see README: Build)
+/linux/
+/src/
+/out/
+/shipped/
+# VM test inputs and outputs
+/test/vm/shipped/
+/test/vm/klp/
+/test/vm/initramfs.cpio.gz
+/test/vm/console.log

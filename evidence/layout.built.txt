@@ -1,0 +1,25 @@
+struct svc_rqst {
+	struct xdr_stream rq_res_stream; /* 576 80 */
+	void * rq_argp; /* 11424 8 */
+	void * rq_resp; /* 11432 8 */
+	/* size: 11568, cachelines: 181, members: 53 */
+struct xdr_stream {
+	__be32 * p; /* 0 8 */
+	struct xdr_buf * buf; /* 8 8 */
+	__be32 * end; /* 16 8 */
+	/* size: 80, cachelines: 2, members: 9 */
+struct xdr_buf {
+	unsigned int buflen; /* 60 4 */
+	unsigned int len; /* 64 4 */
+	/* size: 72, cachelines: 2, members: 9 */
+struct nfsd4_compoundres {
+	struct xdr_stream * xdr; /* 0 8 */
+	u32 opcnt; /* 36 4 */
+	/* size: 952, cachelines: 15, members: 7 */
+struct nfsd4_compoundargs {
+	u32 opcnt; /* 44 4 */
+	struct nfsd4_op * ops; /* 56 8 */
+	/* size: 4416, cachelines: 69, members: 11 */
+struct nfsd4_op {
+	u32 opnum; /* 0 4 */
+	/* size: 544, cachelines: 9, members: 5 */

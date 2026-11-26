@@ -1,0 +1,87 @@
+c[?7l[2J[0mSeaBIOS (version rel-1.17.0-0-gb52ca86e094d-prebuilt.qemu.org)
+Booting from ROM...
+Probing EDD (edd=off to disable)... ok
+c[?7l[2J
+===== kernel
+Linux klp-test 6.12.113-production+truenas #1 SMP PREEMPT_DYNAMIC Tue Nov  3 20:40:38 UTC 2026 x86_64 GNU/Linux
+[none] integrity confidentiality
+model name	: AMD EPYC 7C13 64-Core Processor
+cpu: no ibt
+0
+
+===== NFS server
++3 +4 +4.1 +4.2
+/export       	127.0.0.1(sync,wdelay,hide,no_subtree_check,fsid=1,sec=sys,rw,insecure,no_root_squash,no_all_squash)
+sunrpc build-id a38fd48fc40c254dfcab157d8c203f24ff02b5ca
+nfsd build-id 301227ca76c3fd03337b22966e1900c7aea68e1a
+
+===== baseline, unpatched
+PASS: nfs_io 3
+PASS: nfs_io 4.0
+PASS: nfs_io 4.1
+PASS: nfs_io 4.2
+
+===== load livepatch under v4.2 traffic
+[klp-load] inserted; waiting for transition
+[klp-load] active: sunrpc/xdr_restrict_buflen patched
+PASS: /opt/klp/klp-load.sh /opt/klp/livepatch-nfs2root.ko
+PASS: test 1 = 1
+PASS: test 0 = 0
+PASS: test 1 = 1
+PASS: grep -q ^xdr_restrict_buflen  /sys/kernel/tracing/enabled_functions
+xdr_restrict_buflen [sunrpc] (1)   I     M 	tramp: 0xffffffffc08ff000 (klp_ftrace_handler+0x0/0x100) ->klp_ftrace_handler+0x0/0x100
+PASS: test 0 = 0
+
+===== hook executes on the NFSv4.1+ SEQUENCE path
+PASS: nfs_io 4.1
+PASS: nfs_io 4.2
+livepatch_xdr_restrict_buflen hits during v4.1/v4.2 I/O: 2290
+PASS: test 2290 -gt 0
+PASS: nfs_io 3
+PASS: nfs_io 4.0
+hits during v3/v4.0 I/O (only background v4.2 traffic expected): 407
+PASS: nfs_io 3
+PASS: nfs_io 4.0
+
+===== idempotent reload attempt
+[klp-load] already loaded (enabled=1 patched=1)
+PASS: /opt/klp/klp-load.sh /opt/klp/livepatch-nfs2root.ko
+
+===== unload under traffic, then reload
+reverted and removed
+PASS: /opt/klp/klp-unload.sh
+PASS: test ! -d /sys/kernel/livepatch/livepatch_nfs2root
+PASS: bash -c ! grep -q "^livepatch_nfs2root " /proc/modules
+PASS: nfs_io 4.1
+PASS: nfs_io 4.2
+[klp-load] inserted; waiting for transition
+[klp-load] active: sunrpc/xdr_restrict_buflen patched
+PASS: /opt/klp/klp-load.sh /opt/klp/livepatch-nfs2root.ko
+PASS: test 1 = 1
+
+===== final, patched
+PASS: nfs_io 3
+PASS: nfs_io 4.0
+PASS: nfs_io 4.1
+PASS: nfs_io 4.2
+
+===== dmesg problems
+[    0.218494] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[  111.916167] livepatch_nfs2root: loading out-of-tree module taints kernel.
+[  111.916174] livepatch_nfs2root: tainting kernel with TAINT_LIVEPATCH
+[  111.916176] livepatch_nfs2root: module verification failed: signature and/or required key missing - tainting kernel
+[  111.916719] Kernel module BTF mismatch detected, BTF debug info may be unavailable for some modules
+[  111.916978] livepatch: enabling patch 'livepatch_nfs2root'
+[  111.922140] livepatch: 'livepatch_nfs2root': starting patching transition
+[  113.173745] livepatch: 'livepatch_nfs2root': patching complete
+[  135.479880] livepatch: 'livepatch_nfs2root': starting unpatching transition
+[  136.948585] livepatch: 'livepatch_nfs2root': unpatching complete
+[  143.430680] livepatch: enabling patch 'livepatch_nfs2root'
+[  143.436033] livepatch: 'livepatch_nfs2root': starting patching transition
+[  145.313861] livepatch: 'livepatch_nfs2root': patching complete
+
+===== taint
+45056
+
+RESULT: ALL PASS
+[  149.189054] reboot: Power down

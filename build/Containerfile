@@ -1,0 +1,11 @@
+# Build environment matching TrueNAS 25.10.8's kernel toolchain:
+# gcc (Debian 12.2.0-14+deb12u1) 12.2.0, GNU ld 2.40 (Debian bookworm).
+FROM debian:bookworm
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential bc bison flex kmod cpio rsync ca-certificates \
+      libelf-dev libssl-dev dwarves python3 elfutils gawk perl zstd xz-utils \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /work

@@ -1,0 +1,144 @@
+
+out/livepatch-nfs2root.ko:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000010 <livepatch_xdr_restrict_buflen>:
+  10:	endbr64
+  14:	call   19 <livepatch_xdr_restrict_buflen+0x9>
+			15: R_X86_64_PLT32	__fentry__-0x4
+  19:	push   %rbp
+  1a:	push   %rbx
+  1b:	mov    0x8(%rdi),%rbp
+  1f:	mov    %esi,%ebx
+  21:	mov    (%rdi),%r8
+  24:	mov    0x10(%rdi),%rsi
+  28:	mov    0x40(%rbp),%edx
+  2b:	test   %ebx,%ebx
+  2d:	js     cd <livepatch_xdr_restrict_buflen+0xbd>
+  33:	cmp    %edx,%ebx
+  35:	jb     cd <livepatch_xdr_restrict_buflen+0xbd>
+  3b:	mov    0x2a68(%rdi),%rcx
+  42:	mov    %rdi,%rax
+  45:	mov    0x2a60(%rdi),%rdi
+  4c:	test   %rcx,%rcx
+  4f:	je     5b <livepatch_xdr_restrict_buflen+0x4b>
+  51:	test   %rdi,%rdi
+  54:	je     5b <livepatch_xdr_restrict_buflen+0x4b>
+  56:	cmp    (%rcx),%rax
+  59:	je     85 <livepatch_xdr_restrict_buflen+0x75>
+  5b:	cmp    %ebx,0x3c(%rbp)
+  5e:	jb     7c <livepatch_xdr_restrict_buflen+0x6c>
+  60:	mov    %rsi,%rcx
+  63:	sub    %r8,%rcx
+  66:	add    %ecx,%edx
+  68:	cmp    %ebx,%edx
+  6a:	jle    79 <livepatch_xdr_restrict_buflen+0x69>
+  6c:	movslq %ebx,%rcx
+  6f:	sub    %rdx,%rcx
+  72:	add    %rcx,%rsi
+  75:	mov    %rsi,0x10(%rax)
+  79:	mov    %ebx,0x3c(%rbp)
+  7c:	xor    %eax,%eax
+  7e:	pop    %rbx
+  7f:	pop    %rbp
+  80:	jmp    85 <livepatch_xdr_restrict_buflen+0x75>
+			81: R_X86_64_PLT32	__x86_return_thunk-0x4
+  85:	mov    0x2c(%rdi),%r9d
+  89:	test   %r9d,%r9d
+  8c:	je     5b <livepatch_xdr_restrict_buflen+0x4b>
+  8e:	mov    0x38(%rdi),%rdi
+  92:	cmpl   $0x35,(%rdi)
+  95:	jne    5b <livepatch_xdr_restrict_buflen+0x4b>
+  97:	cmp    0x24(%rcx),%r9d
+  9b:	mov    $0x3c,%edi
+  a0:	mov    $0x2c,%ecx
+  a5:	cmove  %rcx,%rdi
+  a9:	mov    %edx,%ecx
+  ab:	add    %rdi,%rcx
+  ae:	movslq %ebx,%rdi
+  b1:	cmp    %rcx,%rdi
+  b4:	jae    5b <livepatch_xdr_restrict_buflen+0x4b>
+  b6:	mov    $0x0,%rsi
+			b9: R_X86_64_32S	.rodata
+  bd:	mov    $0x0,%rdi
+			c0: R_X86_64_32S	.data
+  c4:	call   c9 <livepatch_xdr_restrict_buflen+0xb9>
+			c5: R_X86_64_PLT32	___ratelimit-0x4
+  c9:	test   %eax,%eax
+  cb:	jne    d4 <livepatch_xdr_restrict_buflen+0xc4>
+  cd:	mov    $0xffffffff,%eax
+  d2:	jmp    7e <livepatch_xdr_restrict_buflen+0x6e>
+  d4:	mov    0x40(%rbp),%esi
+  d7:	mov    %ebx,%edx
+  d9:	mov    $0x0,%rdi
+			dc: R_X86_64_32S	.rodata.str1.8
+  e0:	call   e5 <livepatch_xdr_restrict_buflen+0xd5>
+			e1: R_X86_64_PLT32	_printk-0x4
+  e5:	jmp    cd <livepatch_xdr_restrict_buflen+0xbd>
+
+Disassembly of section .exit.text:
+
+Disassembly of section .init.text:
+
+===== original from built sunrpc.ko
+
+out/sunrpc.ref.ko:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000031670 <xdr_restrict_buflen>:
+   31670:	endbr64
+   31674:	call   31679 <xdr_restrict_buflen+0x9>
+   31679:	mov    0x8(%rdi),%rdx
+   3167d:	mov    0x40(%rdx),%eax
+   31680:	test   %esi,%esi
+   31682:	js     316b7 <xdr_restrict_buflen+0x47>
+   31684:	cmp    %eax,%esi
+   31686:	jb     316b7 <xdr_restrict_buflen+0x47>
+   31688:	cmp    %esi,0x3c(%rdx)
+   3168b:	jb     316a1 <xdr_restrict_buflen+0x31>
+   3168d:	mov    0x10(%rdi),%rcx
+   31691:	mov    %rcx,%r8
+   31694:	sub    (%rdi),%r8
+   31697:	add    %r8d,%eax
+   3169a:	cmp    %esi,%eax
+   3169c:	jg     316a8 <xdr_restrict_buflen+0x38>
+   3169e:	mov    %esi,0x3c(%rdx)
+   316a1:	xor    %eax,%eax
+   316a3:	jmp    316a8 <xdr_restrict_buflen+0x38>
+   316a8:	movslq %esi,%r8
+   316ab:	sub    %rax,%r8
+   316ae:	add    %r8,%rcx
+   316b1:	mov    %rcx,0x10(%rdi)
+   316b5:	jmp    3169e <xdr_restrict_buflen+0x2e>
+   316b7:	mov    $0xffffffff,%eax
+   316bc:	jmp    316c1 <xdr_restrict_buflen+0x51>
+
+Disassembly of section .static_call.text:
+
+Disassembly of section .init.text:
+
+Disassembly of section .exit.text:
+===== original from built nfsd.ko, call site in nfsd4_sequence
+9738-   46a45:	mov    0x1c(%rax),%esi
+9739-   46a48:	test   %esi,%esi
+9740-   46a4a:	je     46d81 <nfsd4_sequence+0x5c1>
+9741-   46a50:	mov    0x54(%r14),%r12d
+9742-   46a54:	mov    $0x53270000,%eax
+9743-   46a59:	mov    0x10(%rsp),%rdi
+9744-   46a5e:	mov    %r12d,%esi
+9745-   46a61:	sub    0x2cc4(%rbx),%esi
+9746-   46a67:	mov    %rcx,0x20(%rsp)
+9747-   46a6c:	mov    %r11,0x18(%rsp)
+9748-   46a71:	mov    %eax,0x3c(%rsp)
+9749-   46a75:	call   46a7a <nfsd4_sequence+0x2ba>
+9750:			46a76: R_X86_64_PLT32	xdr_restrict_buflen-0x4
+9751-   46a7a:	test   %eax,%eax
+9752-   46a7c:	jne    46c7e <nfsd4_sequence+0x4be>
+9753-   46a82:	mov    %r12d,%esi
+9754-   46a85:	mov    %rbx,%rdi
+9755-   46a88:	call   46a8d <nfsd4_sequence+0x2cd>
+9756-			46a89: R_X86_64_PLT32	svc_reserve-0x4
